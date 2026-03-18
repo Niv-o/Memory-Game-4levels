@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>משחק הזיכרון</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #fff0f3;
+      min-height: 100vh;
+      font-family: 'Fredoka', sans-serif;
+      color: #1a1a1a;
+      background-image: radial-gradient(circle, rgba(255,10,46,0.06) 1px, transparent 1px);
+      background-size: 30px 30px;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      padding: 14px 20px 14px;
+      background: linear-gradient(135deg, #FF0A2E 0%, #FF69B4 100%);
+      box-shadow: 0 4px 16px rgba(255,10,46,0.3);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+    header::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(circle, rgba(0,0,0,0.18) 14%, transparent 14%);
+      background-size: 22px 22px;
+      pointer-events: none;
+    }
+    .header-char {
+      height: clamp(60px, 12vw, 100px);
+      width: auto;
+      object-fit: contain;
+      position: relative;
+      z-index: 1;
+      filter: drop-shadow(2px 4px 8px rgba(0,0,0,0.35));
+      flex-shrink: 0;
+    }
+    .header-char.flip { transform: scaleX(-1); }
+    .header-text { position: relative; z-index: 1; flex: 1; min-width: 0; }
+    h1 {
+      font-family: 'Fredoka One', cursive;
+      font-size: clamp(1.8rem, 6vw, 3.4rem);
+      color: #fff;
+      letter-spacing: 3px;
+      text-shadow: 3px 3px 0 rgba(0,0,0,0.25);
+      line-height: 1;
+    }
+    .subtitle {
+      font-size: clamp(0.65rem, 2vw, 0.85rem);
+      color: rgba(255,255,255,0.85);
+      letter-spacing: 2px;
+      margin-top: 5px;
+    }
+
+    /* ── Stats Bar ── */
+    .stats {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: clamp(12px, 4vw, 40px);
+      padding: 10px 20px;
+      background: #fff;
+      border-bottom: 3px solid #FF0A2E;
+      flex-wrap: wrap;
+    }
+    .stat { text-align: center; }
+    .stat-value {
+      font-family: 'Fredoka One', cursive;
+      font-size: 1.9rem;
+      color: #FF0A2E;
+      line-height: 1;
+    }
+    .stat-label {
+      font-size: 0.7rem;
+      color: #999;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .btn-new {
+      font-family: 'Fredoka One', cursive;
+      letter-spacing: 1px;
+      background: linear-gradient(135deg, #FF0A2E, #FF69B4);
+      color: #fff;
+      border: none;
+      padding: 10px 26px;
+      font-size: 1.1rem;
+      border-radius: 50px;
+      cursor: pointer;
+      min-height: 44px;
+      box-shadow: 0 4px 12px rgba(255,10,46,0.35);
+      transition: transform 0.15s, box-shadow 0.15s;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn-new:hover  { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(255,10,46,0.45); }
+    .btn-new:active { transform: scale(0.96); }
+
+    /* ── Message Bar ── */
+    .message-bar {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .message {
+      font-family: 'Fredoka One', cursive;
+      font-size: 1.35rem;
+      letter-spacing: 2px;
+      color: #FF0A2E;
+      opacity: 0;
+      transform: translateY(6px) scale(0.9);
+      transition: opacity 0.25s, transform 0.25s;
+      text-shadow: 1px 1px 0 rgba(0,0,0,0.1);
+    }
+    .message.show { opacity: 1; transform: translateY(0) scale(1); }
+
+    /* ── Grid ── */
+    .grid-wrapper {
+      display: flex;
+      justify-content: center;
+      padding: 12px 16px 28px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: clamp(6px, 1.5vw, 12px);
+      width: min(580px, 96vw);
+    }
+
+    /* ── Card ── */
+    .card {
+      aspect-ratio: 2 / 3;
+      cursor: pointer;
+      perspective: 900px;
+      user-select: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .card-inner {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.42s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .card.flipped .card-inner,
+    .card.matched .card-inner { transform: rotateY(180deg); }
+    .face-down, .face-up {
+      position: absolute;
+      inset: 0;
+      border-radius: 12px;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      overflow: hidden;
+    }
+
+    /* ── Card Skins ── */
+
+    /* Level 1 — Ladybug (default) */
+    .face-down {
+      background-color: #FF0A2E;
+      background-image: radial-gradient(circle, #000 35%, transparent 35%);
+      background-size: 18px 18px;
+      border: 3px solid #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .face-down .bug-icon {
+      font-size: clamp(1.2rem, 3.5vw, 2rem);
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));
+    }
+
+    /* Level 2 — Paw Patrol */
+    [data-skin="pawpatrol"] .face-down {
+      background-color: #1565C0;
+      background-image: repeating-linear-gradient(
+        45deg,
+        rgba(255,111,0,0.45) 0px, rgba(255,111,0,0.45) 3px,
+        transparent 3px, transparent 18px
+      );
+      border-color: #FF6F00;
+    }
+
+    /* Level 3 — Flowers */
+    [data-skin="flowers"] .face-down {
+      background-color: #2E7D32;
+      background-image:
+        radial-gradient(circle, rgba(255,128,171,0.9) 28%, transparent 28%),
+        radial-gradient(circle, rgba(255,128,171,0.9) 28%, transparent 28%);
+      background-size: 22px 22px;
+      background-position: 0 0, 11px 11px;
+      border-color: #FF80AB;
+    }
+
+    /* Level 4 — Galaxy */
+    [data-skin="galaxy"] .face-down {
+      background-color: #0D0221;
+      background-image:
+        radial-gradient(circle, rgba(255,215,0,0.9) 1.5px, transparent 1.5px),
+        radial-gradient(circle, rgba(255,255,255,0.6) 1px, transparent 1px);
+      background-size: 24px 24px, 14px 14px;
+      background-position: 0 0, 7px 7px;
+      border-color: #FFD700;
+    }
+
+    /* Card front */
+    .face-up {
+      transform: rotateY(180deg);
+      border: 3px solid var(--color, #FF0A2E);
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.1);
+    }
+    .photo-area {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background: #fce4ec;
+    }
+    .photo-area img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+    }
+    .img-fallback {
+      display: none;
+      position: absolute;
+      inset: 0;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: linear-gradient(160deg, var(--color-dim, #fce4ec), #fff0f3);
+    }
+    .fallback-emoji { font-size: clamp(1.4rem, 4vw, 2.4rem); }
+    .fallback-init {
+      font-family: 'Fredoka One', cursive;
+      font-size: clamp(0.7rem, 2vw, 1.2rem);
+      color: var(--color, #FF0A2E);
+      text-align: center;
+      padding: 0 4px;
+    }
+    .name-tag {
+      background: var(--color, #FF0A2E);
+      color: #fff;
+      text-align: center;
+      font-family: 'Fredoka One', cursive;
+      font-size: clamp(0.68rem, 1.5vw, 0.82rem);
+      padding: 4px 3px;
+      line-height: 1.2;
+      direction: rtl;
+    }
+
+    /* Matched glow */
+    .card.matched .face-up {
+      box-shadow: 0 0 22px var(--color, #FF0A2E), 0 0 6px rgba(255,255,255,0.5);
+    }
+    .card.matched .card-inner { animation: matchPop 0.4s ease; }
+    @keyframes matchPop {
+      0%   { transform: rotateY(180deg) scale(1); }
+      40%  { transform: rotateY(180deg) scale(1.12); }
+      100% { transform: rotateY(180deg) scale(1); }
+    }
+
+    /* Wrong shake */
+    .card.wrong { animation: wrongShake 0.46s ease; }
+    @keyframes wrongShake {
+      0%,100% { transform: translateX(0); }
+      20%     { transform: translateX(-7px); }
+      60%     { transform: translateX(7px); }
+      80%     { transform: translateX(-3px); }
+    }
+
+    /* Floating particles */
+    .particle {
+      position: fixed;
+      pointer-events: none;
+      z-index: 60;
+      animation: floatUp 1.8s ease-out forwards;
+      font-size: clamp(1rem, 2.5vw, 1.5rem);
+    }
+    @keyframes floatUp {
+      0%   { opacity: 1; transform: translateY(0) rotate(0deg) scale(1); }
+      100% { opacity: 0; transform: translateY(-120px) rotate(30deg) scale(1.3); }
+    }
+
+    /* ── Loading Screen ── */
+    .loading-screen {
+      position: fixed;
+      inset: 0;
+      background: #fff0f3;
+      z-index: 300;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+    .loading-screen.hidden { display: none; }
+    .loading-bug {
+      font-size: 3.5rem;
+      animation: bounceBug 0.7s ease-in-out infinite alternate;
+    }
+    @keyframes bounceBug {
+      from { transform: translateY(0); }
+      to   { transform: translateY(-14px); }
+    }
+    .loading-text {
+      font-family: 'Fredoka One', cursive;
+      font-size: 1.3rem;
+      letter-spacing: 2px;
+      color: #FF0A2E;
+    }
+
+    /* ── Level Intro Overlay ── */
+    .level-intro {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.78);
+      z-index: 250;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      backdrop-filter: blur(5px);
+      pointer-events: none;
+    }
+    .level-intro.fade-out { animation: introFadeOut 0.5s ease forwards; }
+    @keyframes introFadeOut { to { opacity: 0; } }
+    .level-intro-icon { font-size: clamp(2.5rem, 7vw, 4rem); }
+    .level-intro-num {
+      font-family: 'Fredoka One', cursive;
+      font-size: clamp(3rem, 10vw, 5.5rem);
+      color: #fff;
+      text-shadow: 3px 3px 0 rgba(0,0,0,0.3);
+      animation: introPop 0.5s cubic-bezier(0.175,0.885,0.32,1.275);
+    }
+    .level-intro-name {
+      font-family: 'Fredoka One', cursive;
+      font-size: clamp(1.3rem, 5vw, 2rem);
+      color: #FFD700;
+      direction: rtl;
+      text-align: center;
+      padding: 0 20px;
+    }
+    @keyframes introPop {
+      from { transform: scale(0.3); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+
+    /* ── Stars ── */
+    .stars {
+      display: flex;
+      gap: 6px;
+      justify-content: center;
+      margin: 10px 0 6px;
+    }
+    .star {
+      font-size: 2.6rem;
+      filter: grayscale(1) opacity(0.25);
+      display: inline-block;
+    }
+    .star.earned {
+      filter: none;
+      animation: starPop 0.4s cubic-bezier(0.175,0.885,0.32,1.275) forwards;
+    }
+    @keyframes starPop {
+      0%   { transform: scale(0); }
+      60%  { transform: scale(1.35); }
+      100% { transform: scale(1); }
+    }
+
+    /* ── Victory Modal ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+      overflow-y: auto;
+      padding: 20px 16px;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal {
+      background: #fff;
+      border: 4px solid #FF0A2E;
+      border-radius: 24px;
+      padding: 28px 32px;
+      text-align: center;
+      max-width: 360px;
+      width: 100%;
+      max-height: 90dvh;
+      overflow-y: auto;
+      animation: modalIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      box-shadow: 0 20px 60px rgba(255,10,46,0.3);
+    }
+    @keyframes modalIn {
+      from { transform: scale(0.5) translateY(40px); opacity: 0; }
+      to   { transform: scale(1) translateY(0);      opacity: 1; }
+    }
+    .modal-trophy { font-size: 4rem; margin-bottom: 8px; }
+    .modal h2 {
+      font-family: 'Fredoka One', cursive;
+      font-size: 3rem;
+      color: #FF0A2E;
+      text-shadow: 2px 2px 0 rgba(255,10,46,0.15);
+      direction: rtl;
+    }
+    .modal-tagline {
+      font-size: 1rem;
+      color: #999;
+      margin: 6px 0 4px;
+      direction: rtl;
+    }
+    .modal-stats { display: flex; justify-content: center; gap: 40px; margin-bottom: 20px; }
+    .modal-stat-value {
+      font-family: 'Fredoka One', cursive;
+      font-size: 2.5rem;
+      color: #FF0A2E;
+      line-height: 1;
+    }
+    .modal-stat-label {
+      font-size: 0.7rem;
+      color: #bbb;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .modal-buttons { display: flex; flex-direction: column; gap: 10px; }
+    .btn-next-level {
+      font-family: 'Fredoka One', cursive;
+      letter-spacing: 1px;
+      background: linear-gradient(135deg, #FF9800, #FFD700);
+      color: #fff;
+      border: none;
+      padding: 14px 44px;
+      font-size: 1.4rem;
+      border-radius: 50px;
+      cursor: pointer;
+      min-height: 44px;
+      box-shadow: 0 6px 18px rgba(255,152,0,0.4);
+      transition: transform 0.15s;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn-next-level:hover  { transform: translateY(-2px); }
+    .btn-next-level:active { transform: scale(0.96); }
+    .btn-next-level.hidden { display: none; }
+    .btn-play-again {
+      font-family: 'Fredoka One', cursive;
+      letter-spacing: 1px;
+      background: linear-gradient(135deg, #FF0A2E, #FF69B4);
+      color: #fff;
+      border: none;
+      padding: 14px 44px;
+      font-size: 1.4rem;
+      border-radius: 50px;
+      cursor: pointer;
+      min-height: 44px;
+      box-shadow: 0 6px 18px rgba(255,10,46,0.4);
+      transition: transform 0.15s;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn-play-again:hover  { transform: translateY(-2px); }
+    .btn-play-again:active { transform: scale(0.96); }
+  </style>
+</head>
+<body>
+
+  <!-- Loading Screen -->
+  <div class="loading-screen" id="loading">
+    <div class="loading-bug">🐞</div>
+    <div class="loading-text">טוען...</div>
+  </div>
+
+  <header>
+    <img class="header-char" src="Lady Bug.png" alt="Ladybug">
+    <div class="header-text">
+      <h1>משחק הזיכרון</h1>
+      <p class="subtitle">הפוך קלפים ✨ מצא זוגות ✨ נצח!</p>
+    </div>
+    <img class="header-char flip" src="Family Photos/Cat Noir.png" alt="Cat Noir">
+  </header>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-value" id="stat-level">1</div>
+      <div class="stat-label">שלב</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="stat-moves">0</div>
+      <div class="stat-label">מהלכים</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="stat-timer">0:00</div>
+      <div class="stat-label">זמן</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="stat-matches">0/8</div>
+      <div class="stat-label">זוגות</div>
+    </div>
+    <button class="btn-new" onclick="newGame()">משחק חדש 🐞</button>
+  </div>
+
+  <div class="message-bar">
+    <div class="message" id="message"></div>
+  </div>
+
+  <div class="grid-wrapper">
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <div class="modal-trophy" id="modal-trophy">🏆</div>
+      <h2 id="modal-title">כל הכבוד!</h2>
+      <p class="modal-tagline" id="modal-tagline">מצאת את כל הזוגות! אלופה! 🐞✨</p>
+      <div class="stars" id="modal-stars">
+        <span class="star" id="star-1">⭐</span>
+        <span class="star" id="star-2">⭐</span>
+        <span class="star" id="star-3">⭐</span>
+      </div>
+      <div class="modal-stats">
+        <div class="stat">
+          <div class="modal-stat-value" id="final-moves">0</div>
+          <div class="modal-stat-label">מהלכים</div>
+        </div>
+        <div class="stat">
+          <div class="modal-stat-value" id="final-time">0:00</div>
+          <div class="modal-stat-label">זמן</div>
+        </div>
+      </div>
+      <div class="modal-buttons">
+        <button class="btn-next-level" id="btn-next" onclick="nextLevel()">שלב הבא! ➡️</button>
+        <button class="btn-play-again" onclick="newGame()">משחק חדש 🐞</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  // ════════════════════════════════════════════════════
+  // LEVELS DATA
+  // ════════════════════════════════════════════════════
+  const MATCH_SOUNDS = [
+    'Family Photos/AudioTomer.ogg',
+    'Family Photos/AudioDad.ogg',
+    'Family Photos/AudioMom.ogg',
+    'Family Photos/AudioRotem.ogg',
+  ];
+  const SOUND_CADENCE = 2; // play a track every Nth match
+  let soundQueue = [];
+
+  function nextMatchSound() {
+    if (soundQueue.length === 0) soundQueue = shuffle([...MATCH_SOUNDS]);
+    return soundQueue.pop();
+  }
+
+  const LEVELS = [
+    {
+      id: 1, name: 'משפחה קרובה', icon: '🐞', skin: 'ladybug',
+      cards: [
+        { id:1, name:'יובל',      img:'Family Photos/Yuval.jpeg',       emoji:'⭐', color:'#FF0A2E', colorDim:'#4a0010', sound:null },
+        { id:2, name:'עמית',      img:'Family Photos/Amit.jpeg',        emoji:'💛', color:'#FF69B4', colorDim:'#4a003d', sound:null },
+        { id:3, name:'אביב',      img:'Family Photos/Aviv.jpeg',        emoji:'🌟', color:'#FF6B35', colorDim:'#4a1a00', sound:null },
+        { id:4, name:'אבא',       img:'Family Photos/Tomer.jpeg',       emoji:'💙', color:'#3949AB', colorDim:'#0d1433', sound:null },
+        { id:5, name:'אמא',       img:'Family Photos/Nitzan.jpeg',      emoji:'💖', color:'#E91E8C', colorDim:'#45002a', sound:null },
+        { id:6, name:'סבא סבתא', img:'Family Photos/Saba Savta.jpeg',  emoji:'🌸', color:'#9C27B0', colorDim:'#2d0038', sound:null },
+        { id:7, name:'ירדן יובל',img:'Family Photos/Yarden Yuval.jpeg', emoji:'🌈', color:'#00BCD4', colorDim:'#003040', sound:null },
+        { id:8, name:'ניב רותם', img:'Family Photos/Niv rotem.jpeg',   emoji:'🧡', color:'#FF9800', colorDim:'#3a1f00', sound:null },
+      ]
+    },
+    {
+      id: 2, name: 'משפחה מורחבת', icon: '🐾', skin: 'pawpatrol',
+      cards: [
+        { id:11, name:'סבתוש', img:'Family Photos/Savtush.png',  emoji:'💗', color:'#E91E8C', colorDim:'#45002a', sound:null },
+        { id:12, name:'פיה',   img:'Family Photos/Pia.png',      emoji:'🦋', color:'#9C27B0', colorDim:'#2d0038', sound:null },
+        { id:13, name:'בני',   img:'Family Photos/Beny.png',     emoji:'🎸', color:'#FF6B35', colorDim:'#4a1a00', sound:null },
+        { id:14, name:'הגר',   img:'Family Photos/Hagar.png',    emoji:'🌺', color:'#00BCD4', colorDim:'#003040', sound:null },
+        { id:15, name:'עמרי',  img:'Family Photos/Omri.png',     emoji:'⚽', color:'#3949AB', colorDim:'#0d1433', sound:null },
+        { id:16, name:'עדו',   img:'Family Photos/Ido.png',      emoji:'🎯', color:'#FF9800', colorDim:'#3a1f00', sound:null },
+        { id:17, name:'מאיה',  img:'Family Photos/Maya.png',     emoji:'🌟', color:'#FF69B4', colorDim:'#4a003d', sound:null },
+        { id:18, name:'עמי',   img:'Family Photos/Ami.png',    emoji:'🌈', color:'#43A047', colorDim:'#1a3a00', sound:null },
+        { id:19, name:'ורדית', img:'Family Photos/Vardit.png', emoji:'💫', color:'#FF7043', colorDim:'#4a1500', sound:null },
+        { id:20, name:'עילי',  img:'Family Photos/Ilay.png',   emoji:'🎀', color:'#AB47BC', colorDim:'#2d0038', sound:null },
+      ]
+    },
+    {
+      id: 3, name: 'דמויות אהובות', icon: '🌸', skin: 'flowers',
+      cards: [
+        { id:31, name:'מרשל',      img:'Family Photos/WhiteDog.png',   emoji:'🚒', color:'#FF0A2E', colorDim:'#4a0010', sound:null },
+        { id:32, name:'סקיי',      img:'Family Photos/PinkDog.png',    emoji:'🚁', color:'#FF69B4', colorDim:'#4a003d', sound:null },
+        { id:33, name:"צ'ייס",     img:'Family Photos/BlueDog.png',    emoji:'🚓', color:'#1565C0', colorDim:'#001233', sound:null },
+        { id:34, name:'ראבל',      img:'Family Photos/YellowDog.png',  emoji:'♻️', color:'#FF9800', colorDim:'#3a1f00', sound:null },
+        { id:35, name:'לאדי באג',  img:'Family Photos/Ladybug.png',    emoji:'🐞', color:'#FF0A2E', colorDim:'#4a0010', sound:null },
+        { id:36, name:'נואר',      img:'Family Photos/CatNoir.png',    emoji:'🐱', color:'#444',    colorDim:'#111',    sound:null },
+        { id:37, name:'קופיקו',    img:'Family Photos/Kofiku.png',     emoji:'🐒', color:'#795548', colorDim:'#2a1500', sound:null },
+        { id:38, name:'דרדסית',    img:'Family Photos/Smurf.png',      emoji:'🫐', color:'#1565C0', colorDim:'#001233', sound:null },
+        { id:39, name:'פנתר ורוד', img:'Family Photos/PinkPanter.png', emoji:'🐆', color:'#FF69B4', colorDim:'#4a003d', sound:null },
+        { id:40, name:'דורה',      img:'Family Photos/DORA.png',       emoji:'🌎', color:'#9C27B0', colorDim:'#2d0038', sound:null },
+      ]
+    },
+    {
+      id: 4, name: 'הכל ביחד!', icon: '✨', skin: 'galaxy',
+      cards: [
+        // 4 from Level 1
+        { id:1,  name:'יובל',     img:'Family Photos/Yuval.jpeg',     emoji:'⭐', color:'#FF0A2E', colorDim:'#4a0010', sound:null },
+        { id:2,  name:'עמית',     img:'Family Photos/Amit.jpeg',      emoji:'💛', color:'#FF69B4', colorDim:'#4a003d', sound:null },
+        { id:3,  name:'אביב',     img:'Family Photos/Aviv.jpeg',      emoji:'🌟', color:'#FF6B35', colorDim:'#4a1a00', sound:null },
+        { id:5,  name:'אמא',      img:'Family Photos/Nitzan.jpeg',    emoji:'💖', color:'#E91E8C', colorDim:'#45002a', sound:null },
+        // 4 from Level 2
+        { id:11, name:'סבתוש',  img:'Family Photos/Savtush.png',    emoji:'💗', color:'#9C27B0', colorDim:'#2d0038', sound:null },
+        { id:12, name:'פיה',    img:'Family Photos/Pia.png',        emoji:'🦋', color:'#00BCD4', colorDim:'#003040', sound:null },
+        { id:13, name:'בני',    img:'Family Photos/Beny.png',       emoji:'🎸', color:'#FF6B35', colorDim:'#4a1a00', sound:null },
+        { id:17, name:'מאיה',   img:'Family Photos/Maya.png',       emoji:'🌟', color:'#FF9800', colorDim:'#3a1f00', sound:null },
+        // 4 from Level 3
+        { id:35, name:'לאדי באג', img:'Family Photos/Ladybug.png',   emoji:'🐞', color:'#FF0A2E', colorDim:'#4a0010', sound:null },
+        { id:36, name:'נואר',     img:'Family Photos/CatNoir.png',   emoji:'🐱', color:'#444',    colorDim:'#111',    sound:null },
+        { id:33, name:"צ'ייס",    img:'Family Photos/BlueDog.png',   emoji:'🚓', color:'#1565C0', colorDim:'#001233', sound:null },
+        { id:32, name:'סקיי',     img:'Family Photos/PinkDog.png',   emoji:'🚁', color:'#FF69B4', colorDim:'#4a003d', sound:null },
+      ]
+    }
+  ];
+
+  // ════════════════════════════════════════════════════
+  // SOUNDS
+  // ════════════════════════════════════════════════════
+  function soundMatch() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const t   = ctx.currentTime;
+      [[659.25, 0], [783.99, 0.11], [1046.50, 0.22]].forEach(([f, d]) => {
+        const osc  = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.type = 'sine';
+        osc.frequency.value = f;
+        gain.gain.setValueAtTime(0, t + d);
+        gain.gain.linearRampToValueAtTime(0.28, t + d + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + d + 0.4);
+        osc.start(t + d); osc.stop(t + d + 0.45);
+      });
+    } catch(e) {}
+  }
+
+  function playSound(file) {
+    try {
+      const audio = new Audio(file);
+      audio.volume = 0.8;
+      audio.play().catch(() => soundMatch());
+    } catch(e) { soundMatch(); }
+  }
+
+  function soundVictory() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const t   = ctx.currentTime;
+      const kick = ctx.createOscillator();
+      const kickGain = ctx.createGain();
+      kick.connect(kickGain); kickGain.connect(ctx.destination);
+      kick.frequency.setValueAtTime(180, t);
+      kick.frequency.exponentialRampToValueAtTime(40, t + 0.12);
+      kickGain.gain.setValueAtTime(0.9, t);
+      kickGain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      kick.start(t); kick.stop(t + 0.2);
+      [
+        [523.25,0.05,0.12],[659.25,0.17,0.12],[783.99,0.29,0.12],
+        [1046.50,0.41,0.16],[1318.51,0.54,0.16],[1567.98,0.67,0.18],
+        [2093.00,0.82,0.30],
+        [1046.50,1.10,0.35],[1318.51,1.10,0.35],[1567.98,1.10,0.35],[2093.00,1.12,0.40],
+      ].forEach(([f, d, dur]) => {
+        const osc  = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.type = 'sine';
+        osc.frequency.value = f;
+        gain.gain.setValueAtTime(0, t + d);
+        gain.gain.linearRampToValueAtTime(0.22, t + d + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + d + dur);
+        osc.start(t + d); osc.stop(t + d + dur + 0.05);
+      });
+      const kick2 = ctx.createOscillator();
+      const kick2Gain = ctx.createGain();
+      kick2.connect(kick2Gain); kick2Gain.connect(ctx.destination);
+      kick2.frequency.setValueAtTime(200, t + 1.10);
+      kick2.frequency.exponentialRampToValueAtTime(40, t + 1.25);
+      kick2Gain.gain.setValueAtTime(0.7, t + 1.10);
+      kick2Gain.gain.exponentialRampToValueAtTime(0.001, t + 1.28);
+      kick2.start(t + 1.10); kick2.stop(t + 1.30);
+    } catch(e) {}
+  }
+
+  // ════════════════════════════════════════════════════
+  // GAME STATE
+  // ════════════════════════════════════════════════════
+  let currentLevelIdx = 0;
+  let deck         = [];
+  let flipped      = [];
+  let matchCount   = 0;
+  let moves        = 0;
+  let seconds      = 0;
+  let canFlip      = true;
+  let timerHandle  = null;
+  let timerStarted = false;
+
+  function currentLevel() { return LEVELS[currentLevelIdx]; }
+
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function fmt(s) {
+    return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
+  }
+
+  function calcStars(moves, totalPairs) {
+    if (moves <= Math.ceil(totalPairs * 1.5)) return 3;
+    if (moves <= Math.ceil(totalPairs * 2.5)) return 2;
+    return 1;
+  }
+
+  // ════════════════════════════════════════════════════
+  // LEVEL INTRO
+  // ════════════════════════════════════════════════════
+  function showLevelIntro(levelData, onDone) {
+    const el = document.createElement('div');
+    el.className = 'level-intro';
+    el.innerHTML = `
+      <div class="level-intro-icon">${levelData.icon}</div>
+      <div class="level-intro-num">שלב ${levelData.id}</div>
+      <div class="level-intro-name">${levelData.name}</div>
+    `;
+    document.body.appendChild(el);
+    setTimeout(() => {
+      el.classList.add('fade-out');
+      setTimeout(() => { el.remove(); if (onDone) onDone(); }, 500);
+    }, 2000);
+  }
+
+  // ════════════════════════════════════════════════════
+  // GAME LOGIC
+  // ════════════════════════════════════════════════════
+  function newGame() {
+    currentLevelIdx = 0;
+    startLevel(true);
+  }
+
+  function nextLevel() {
+    if (currentLevelIdx < LEVELS.length - 1) {
+      currentLevelIdx++;
+      document.getElementById('modal').classList.remove('show');
+      showLevelIntro(currentLevel(), () => startLevel(false));
+    }
+  }
+
+  function startLevel(showIntro) {
+    clearInterval(timerHandle);
+    flipped      = [];
+    matchCount   = 0;
+    moves        = 0;
+    seconds      = 0;
+    canFlip      = true;
+    timerStarted = false;
+
+    soundQueue = [];
+    const lvl = currentLevel();
+    document.getElementById('stat-level').textContent   = lvl.id;
+    document.getElementById('stat-moves').textContent   = '0';
+    document.getElementById('stat-timer').textContent   = '0:00';
+    document.getElementById('stat-matches').textContent = `0/${lvl.cards.length}`;
+    document.getElementById('modal').classList.remove('show');
+    document.getElementById('message').classList.remove('show');
+
+    document.getElementById('grid').dataset.skin = lvl.skin;
+    deck = shuffle(lvl.cards.flatMap(p => [p, p]));
+    renderGrid();
+
+    if (showIntro) showLevelIntro(lvl, null);
+  }
+
+  function renderGrid() {
+    const grid = document.getElementById('grid');
+    grid.innerHTML = '';
+    const skinIcons = { ladybug:'🐞', pawpatrol:'🐾', flowers:'🌸', galaxy:'✨' };
+    const backIcon  = skinIcons[currentLevel().skin] || '🐞';
+
+    deck.forEach((person, idx) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.dataset.idx = idx;
+      card.style.setProperty('--color',     person.color);
+      card.style.setProperty('--color-dim', person.colorDim);
+
+      card.innerHTML = `
+        <div class="card-inner">
+          <div class="face-down">
+            <span class="bug-icon">${backIcon}</span>
+          </div>
+          <div class="face-up">
+            <div class="photo-area">
+              <img src="${person.img}"
+                   alt="${person.name}"
+                   onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+              <div class="img-fallback">
+                <span class="fallback-emoji">${person.emoji}</span>
+                <span class="fallback-init">${person.name}</span>
+              </div>
+            </div>
+            <div class="name-tag">${person.name}</div>
+          </div>
+        </div>`;
+
+      card.addEventListener('click', () => onFlip(card, idx));
+      grid.appendChild(card);
+    });
+  }
+
+  function startTimerOnce() {
+    if (timerStarted) return;
+    timerStarted = true;
+    timerHandle  = setInterval(() => {
+      seconds++;
+      document.getElementById('stat-timer').textContent = fmt(seconds);
+    }, 1000);
+  }
+
+  function onFlip(cardEl, idx) {
+    if (!canFlip) return;
+    if (cardEl.classList.contains('flipped') || cardEl.classList.contains('matched')) return;
+    if (flipped.length >= 2) return;
+
+    startTimerOnce();
+    cardEl.classList.add('flipped');
+    flipped.push({ el: cardEl, id: deck[idx].id, idx });
+
+    if (flipped.length === 2) {
+      moves++;
+      document.getElementById('stat-moves').textContent = moves;
+      evaluateMatch();
+    }
+  }
+
+  function evaluateMatch() {
+    const [a, b] = flipped;
+
+    if (a.id === b.id) {
+      canFlip = false;
+      setTimeout(() => {
+        a.el.classList.remove('flipped');
+        b.el.classList.remove('flipped');
+        a.el.classList.add('matched');
+        b.el.classList.add('matched');
+
+        showMessage('כל הכבוד! 🐞');
+        spawnParticles(a.el);
+
+        matchCount++;
+
+        const cardData = deck[a.idx];
+        if (cardData.sound) {
+          playSound(cardData.sound);
+        } else if (matchCount % SOUND_CADENCE === 0) {
+          playSound(nextMatchSound());
+        } else {
+          soundMatch();
+        }
+        document.getElementById('stat-matches').textContent = `${matchCount}/${currentLevel().cards.length}`;
+        flipped  = [];
+        canFlip  = true;
+
+        if (matchCount === currentLevel().cards.length) setTimeout(showVictory, 700);
+      }, 350);
+
+    } else {
+      canFlip = false;
+      a.el.classList.add('wrong');
+      b.el.classList.add('wrong');
+      setTimeout(() => {
+        a.el.classList.remove('flipped', 'wrong');
+        b.el.classList.remove('flipped', 'wrong');
+        flipped = [];
+        canFlip = true;
+      }, 950);
+    }
+  }
+
+  function showVictory() {
+    clearInterval(timerHandle);
+    soundVictory();
+
+    const totalPairs  = currentLevel().cards.length;
+    const stars       = calcStars(moves, totalPairs);
+    const isLastLevel = currentLevelIdx === LEVELS.length - 1;
+
+    document.getElementById('final-moves').textContent = moves;
+    document.getElementById('final-time').textContent  = fmt(seconds);
+
+    // Animate stars
+    document.querySelectorAll('.star').forEach((el, i) => {
+      el.classList.remove('earned');
+      if (i < stars) setTimeout(() => el.classList.add('earned'), 300 + i * 200);
+    });
+
+    const trophies = ['🥉','🥈','🏆'];
+    document.getElementById('modal-trophy').textContent = trophies[stars - 1];
+
+    const titles   = ['יפה!','מצוין!', isLastLevel && stars === 3 ? '🎉 אלופה!' : 'כל הכבוד!'];
+    document.getElementById('modal-title').textContent = titles[stars - 1];
+
+    const taglines = [
+      'סיימת! נסי שוב ותשפרי! 💪',
+      'מאוד יפה! עוד קצת ותקבלי 3 כוכבים! ⭐',
+      isLastLevel ? 'ניצחת את כל הרמות!! את מדהימה! 🎊🐞' : 'מצאת את כל הזוגות! אלופה! 🐞✨'
+    ];
+    document.getElementById('modal-tagline').textContent = taglines[stars - 1];
+
+    const btnNext = document.getElementById('btn-next');
+    if (isLastLevel) {
+      btnNext.classList.add('hidden');
+    } else {
+      btnNext.classList.remove('hidden');
+      btnNext.textContent = `שלב ${currentLevelIdx + 2}! ➡️`;
+    }
+
+    document.getElementById('modal').classList.add('show');
+  }
+
+  function showMessage(text) {
+    const el = document.getElementById('message');
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  function spawnParticles(cardEl) {
+    const sets = {
+      ladybug:   ['🐞','⭐','💖','✨','🌸'],
+      pawpatrol: ['🐾','⭐','🚒','🚁','🚓'],
+      flowers:   ['🌸','🌺','🌼','💐','✨'],
+      galaxy:    ['✨','⭐','🌟','💫','🌙'],
+    };
+    const particles = sets[currentLevel().skin] || sets.ladybug;
+    const r  = cardEl.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top  + r.height / 2;
+    particles.forEach((sym, i) => {
+      const el = document.createElement('div');
+      el.className = 'particle';
+      el.textContent = sym;
+      el.style.left  = (cx + (Math.random() - 0.5) * 60) + 'px';
+      el.style.top   = cy + 'px';
+      el.style.animationDelay = (i * 0.1) + 's';
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 2200);
+    });
+  }
+
+  // ════════════════════════════════════════════════════
+  // INIT
+  // ════════════════════════════════════════════════════
+  window.addEventListener('load', () => {
+    document.getElementById('loading').classList.add('hidden');
+    newGame();
+  });
+  </script>
+</body>
+</html>
